@@ -445,6 +445,65 @@
       white-space: nowrap;
     }
 
+    .feed-date {
+      font-size: 10px;
+      color: var(--text-secondary);
+      text-align: right;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+
+    /* Tablet status indicator */
+    .tablet-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 100px;
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+
+    .tablet-status.online {
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      color: var(--accent-green);
+    }
+
+    .tablet-status.warning {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      color: var(--accent-amber);
+    }
+
+    .tablet-status.offline {
+      background: rgba(220, 38, 38, 0.1);
+      border: 1px solid rgba(220, 38, 38, 0.25);
+      color: var(--accent-red);
+    }
+
+    .tablet-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .tablet-status.online .tablet-dot {
+      background: var(--accent-green);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .tablet-status.warning .tablet-dot {
+      background: var(--accent-amber);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .tablet-status.offline .tablet-dot {
+      background: var(--accent-red);
+    }
+
     .feed-right {
       text-align: right;
       flex-shrink: 0;
@@ -531,6 +590,10 @@
         </div>
       </div>
       <div class="header-right">
+        <div class="tablet-status online" id="tabletStatus">
+          <div class="tablet-dot"></div>
+          <span id="tabletLabel">Tablet: verificando...</span>
+        </div>
         <div class="live-badge" id="liveBadge">
           <div class="live-dot"></div>
           <span id="liveLabel">EN VIVO</span>
@@ -652,9 +715,25 @@
       return '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     }
 
+    // Convert UTC date string to Mexico City time
+    function toMexicoDate(dateStr) {
+      const d = new Date(dateStr);
+      return new Date(d.toLocaleString('en-US', { timeZone: 'America/Mexico_City' }));
+    }
+
     function formatTime(dateStr) {
       const d = new Date(dateStr);
-      return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+      return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Mexico_City' });
+    }
+
+    function formatDateShort(dateStr) {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' });
+    }
+
+    function formatDateFull(dateStr) {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' });
     }
 
     function formatDate(dateStr) {
@@ -663,7 +742,20 @@
     }
 
     function getToday() {
-      return new Date().toISOString().slice(0, 10);
+      // Get today in Mexico City timezone as YYYY-MM-DD
+      const now = new Date();
+      const mx = now.toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }); // en-CA gives YYYY-MM-DD
+      return mx;
+    }
+
+    function getMexicoNow() {
+      return new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Mexico_City' }));
+    }
+
+    function getSaleDateLocal(dateStr) {
+      // Return the YYYY-MM-DD in Mexico City timezone
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' });
     }
 
     function parseItemsJson(jsonStr) {
@@ -700,7 +792,7 @@
     // ── KPI Updates ──
     function updateKPIs() {
       const today = getToday();
-      const todaySales = allSales.filter(s => s.sale_date && s.sale_date.startsWith(today));
+      const todaySales = allSales.filter(s => s.sale_date && getSaleDateLocal(s.sale_date) === today);
 
       const todayRev = todaySales.reduce((s, v) => s + Number(v.total || 0), 0);
       const totalRev = allSales.reduce((s, v) => s + Number(v.total || 0), 0);
@@ -726,11 +818,63 @@
       // Since date
       if (allSales.length > 0) {
         const oldest = allSales[allSales.length - 1];
-        document.getElementById('sinceDate').textContent = formatDate(oldest.sale_date);
+        document.getElementById('sinceDate').textContent = formatDateShort(oldest.sale_date);
       }
 
       document.getElementById('lastUpdate').textContent =
-        'Actualizado: ' + new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        'Actualizado: ' + new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'America/Mexico_City' });
+
+      // Update tablet status
+      updateTabletStatus();
+    }
+
+    // ── Tablet Status ──
+    function updateTabletStatus() {
+      const statusEl = document.getElementById('tabletStatus');
+      const labelEl = document.getElementById('tabletLabel');
+
+      if (allSales.length === 0) {
+        statusEl.className = 'tablet-status offline';
+        labelEl.textContent = 'Tablet: sin datos';
+        return;
+      }
+
+      const lastSale = allSales[0]; // most recent
+      const lastSaleTime = new Date(lastSale.sale_date);
+      const now = new Date();
+      const diffMinutes = Math.floor((now - lastSaleTime) / 60000);
+
+      const lastTimeStr = formatTime(lastSale.sale_date);
+      const lastDateStr = formatDateShort(lastSale.sale_date);
+      const todayStr = getToday();
+      const saleDateStr = getSaleDateLocal(lastSale.sale_date);
+      const isToday = saleDateStr === todayStr;
+
+      let timeLabel;
+      if (diffMinutes < 1) {
+        timeLabel = 'hace un momento';
+      } else if (diffMinutes < 60) {
+        timeLabel = `hace ${diffMinutes} min`;
+      } else if (diffMinutes < 1440 && isToday) {
+        const hours = Math.floor(diffMinutes / 60);
+        timeLabel = `hace ${hours}h ${diffMinutes % 60}m`;
+      } else {
+        timeLabel = `${lastDateStr} ${lastTimeStr}`;
+      }
+
+      if (diffMinutes <= 30) {
+        // Active: last sale within 30 min
+        statusEl.className = 'tablet-status online';
+        labelEl.textContent = `Tablet activa - ${timeLabel}`;
+      } else if (diffMinutes <= 120) {
+        // Warning: 30 min to 2 hours
+        statusEl.className = 'tablet-status warning';
+        labelEl.textContent = `Tablet inactiva - ${timeLabel}`;
+      } else {
+        // Offline: more than 2 hours
+        statusEl.className = 'tablet-status offline';
+        labelEl.textContent = `Tablet sin actividad - ${timeLabel}`;
+      }
     }
 
     // ── Charts ──
@@ -746,7 +890,7 @@
       const dailyMap = {};
       allSales.forEach(s => {
         if (!s.sale_date) return;
-        const day = s.sale_date.slice(0, 10);
+        const day = getSaleDateLocal(s.sale_date);
         dailyMap[day] = (dailyMap[day] || 0) + Number(s.total || 0);
       });
 
@@ -877,13 +1021,13 @@
 
     function buildHourlyChart() {
       const today = getToday();
-      const todaySales = allSales.filter(s => s.sale_date && s.sale_date.startsWith(today));
+      const todaySales = allSales.filter(s => s.sale_date && getSaleDateLocal(s.sale_date) === today);
 
       const hourMap = {};
       for (let h = 6; h <= 22; h++) hourMap[h] = 0;
 
       todaySales.forEach(s => {
-        const hour = new Date(s.sale_date).getHours();
+        const hour = toMexicoDate(s.sale_date).getHours();
         hourMap[hour] = (hourMap[hour] || 0) + Number(s.total || 0);
       });
 
@@ -993,13 +1137,17 @@
 
     // ── Recent Sales Feed ──
     function buildSalesFeed(highlightFirst = false) {
-      const recent = allSales.slice(0, 12);
+      const recent = allSales.slice(0, 15);
       const container = document.getElementById('salesFeed');
+      const today = getToday();
 
       container.innerHTML = recent.map((sale, i) => {
         const items = parseItemsJson(sale.items_json);
         const itemNames = items.map(it => it.productName).join(', ');
         const isCash = sale.payment_method === 'cash';
+        const saleLocalDate = getSaleDateLocal(sale.sale_date);
+        const isToday = saleLocalDate === today;
+        const dateStr = isToday ? 'Hoy' : formatDateFull(sale.sale_date);
 
         return `
           <div class="feed-item ${i === 0 && highlightFirst ? 'new' : ''}">
@@ -1012,6 +1160,7 @@
             </div>
             <div class="feed-right">
               <div class="feed-total">${formatMXN(sale.total)}</div>
+              <div class="feed-date">${dateStr}</div>
               <div class="feed-time">${formatTime(sale.sale_date)}</div>
             </div>
           </div>
