@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CorteFino - Dashboard de Ventas</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,500;0,9..40,700&family=Playfair+Display:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0C0A09;
+      --bg-card: #1C1917;
+      --bg-card-hover: #292524;
+      --border: #44403C;
+      --border-subtle: #292524;
+      --text-primary: #FAFAF9;
+      --text-secondary: #A8A29E;
+      --text-muted: #78716C;
+      --accent-red: #DC2626;
+      --accent-red-dim: #991B1B;
+      --accent-red-glow: rgba(220, 38, 38, 0.15);
+      --accent-amber: #F59E0B;
+      --accent-amber-dim: #B45309;
+      --accent-green: #22C55E;
+      --accent-green-dim: #166534;
+      --accent-blue: #3B82F6;
+      --gradient-meat: linear-gradient(135deg, #DC2626 0%, #B91C1C 50%, #991B1B 100%);
+      --shadow-card: 0 1px 3px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.3);
+      --shadow-elevated: 0 10px 25px rgba(0,0,0,0.5), 0 4px 10px rgba(0,0,0,0.3);
+      --radius: 12px;
+      --radius-lg: 16px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Texture overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    .header {
+      padding: 24px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(12, 10, 9, 0.85);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo-mark {
+      width: 42px;
+      height: 42px;
+      background: var(--gradient-meat);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Playfair Display', serif;
+      font-weight: 800;
+      font-size: 20px;
+      color: white;
+      box-shadow: 0 0 20px var(--accent-red-glow);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-name {
+      font-family: 'Playfair Display', serif;
+      font-weight: 800;
+      font-size: 22px;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, var(--text-primary) 0%, var(--text-secondary) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      border-radius: 100px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--accent-green);
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--accent-green);
+      border-radius: 50%;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
+      50% { opacity: 0.7; box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
+    }
+
+    .last-update {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Main layout */
+    .main {
+      padding: 28px 32px 48px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    /* KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .kpi-card:hover {
+      border-color: var(--border);
+      background: var(--bg-card-hover);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-elevated);
+    }
+
+    .kpi-card::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+    }
+
+    .kpi-card:nth-child(1)::after { background: var(--gradient-meat); }
+    .kpi-card:nth-child(2)::after { background: linear-gradient(90deg, var(--accent-amber), var(--accent-amber-dim)); }
+    .kpi-card:nth-child(3)::after { background: linear-gradient(90deg, var(--accent-green), var(--accent-green-dim)); }
+    .kpi-card:nth-child(4)::after { background: linear-gradient(90deg, var(--accent-blue), #1D4ED8); }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-family: 'DM Sans', system-ui;
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -1px;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .kpi-card:nth-child(1) .kpi-value { color: var(--accent-red); }
+    .kpi-card:nth-child(2) .kpi-value { color: var(--accent-amber); }
+    .kpi-card:nth-child(3) .kpi-value { color: var(--accent-green); }
+    .kpi-card:nth-child(4) .kpi-value { color: var(--accent-blue); }
+
+    .kpi-detail {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .kpi-detail span {
+      font-weight: 600;
+    }
+
+    /* Flash animation for new sale */
+    @keyframes flash-sale {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.6); }
+      50% { box-shadow: 0 0 30px 5px rgba(220, 38, 38, 0.3); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+
+    .kpi-card.flash {
+      animation: flash-sale 0.8s ease-out;
+    }
+
+    /* Chart grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      transition: border-color 0.3s;
+    }
+
+    .chart-card:hover {
+      border-color: var(--border);
+    }
+
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .chart-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .chart-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .chart-canvas-wrapper {
+      position: relative;
+      width: 100%;
+    }
+
+    /* Bottom section */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+    }
+
+    /* Products table */
+    .products-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      overflow: hidden;
+    }
+
+    .product-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .product-row:last-child { border-bottom: none; }
+
+    .product-rank {
+      width: 24px;
+      height: 24px;
+      background: var(--accent-red-glow);
+      color: var(--accent-red);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .product-info {
+      flex: 1;
+      margin-left: 12px;
+    }
+
+    .product-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .product-category {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .product-sales {
+      text-align: right;
+    }
+
+    .product-amount {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .product-qty {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Recent sales feed */
+    .feed-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .feed-card::-webkit-scrollbar { width: 4px; }
+    .feed-card::-webkit-scrollbar-track { background: transparent; }
+    .feed-card::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    .feed-item {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .feed-item:last-child { border-bottom: none; }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-12px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .feed-item.new {
+      animation: slideIn 0.4s ease-out;
+    }
+
+    .feed-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .feed-icon.cash {
+      background: rgba(34, 197, 94, 0.12);
+      color: var(--accent-green);
+    }
+
+    .feed-icon.card {
+      background: rgba(59, 130, 246, 0.12);
+      color: var(--accent-blue);
+    }
+
+    .feed-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .feed-ticket {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .feed-items-list {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .feed-total {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent-red);
+      white-space: nowrap;
+    }
+
+    .feed-time {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .feed-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    /* Notification toast */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      background: var(--bg-card);
+      border: 1px solid var(--accent-red);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 0 30px var(--accent-red-glow), var(--shadow-elevated);
+      animation: toastIn 0.4s ease-out, toastOut 0.3s ease-in 3.5s forwards;
+      min-width: 280px;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(40px) scale(0.95); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+
+    @keyframes toastOut {
+      from { opacity: 1; transform: translateX(0); }
+      to { opacity: 0; transform: translateX(40px); }
+    }
+
+    .toast-icon {
+      font-size: 20px;
+    }
+
+    .toast-text {
+      flex: 1;
+    }
+
+    .toast-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .toast-detail {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Responsive */
+    @media (max-width: 1100px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .charts-grid { grid-template-columns: 1fr; }
+      .bottom-grid { grid-template-columns: 1fr; }
+      .main { padding: 20px 16px 40px; }
+      .header { padding: 16px; }
+    }
+
+    @media (max-width: 600px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .kpi-value { font-size: 26px; }
+      .brand-name { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <div class="logo-mark">CF</div>
+        <div class="brand">
+          <div class="brand-name">CorteFino</div>
+          <div class="brand-sub">Carnicer&iacute;a Coyamen</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="live-badge" id="liveBadge">
+          <div class="live-dot"></div>
+          <span id="liveLabel">EN VIVO</span>
+        </div>
+        <div class="last-update" id="lastUpdate">Actualizando...</div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- KPI Cards -->
+      <section class="kpi-grid">
+        <div class="kpi-card" id="kpiRevenue">
+          <div class="kpi-label">Ingresos Hoy</div>
+          <div class="kpi-value" id="todayRevenue">$0</div>
+          <div class="kpi-detail"><span id="todaySalesCount">0</span> ventas realizadas</div>
+        </div>
+        <div class="kpi-card" id="kpiTotal">
+          <div class="kpi-label">Ingresos Totales</div>
+          <div class="kpi-value" id="totalRevenue">$0</div>
+          <div class="kpi-detail">Desde <span id="sinceDate">-</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Ticket Promedio</div>
+          <div class="kpi-value" id="avgTicket">$0</div>
+          <div class="kpi-detail" id="avgDetail">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total de Ventas</div>
+          <div class="kpi-value" id="totalSalesCount">0</div>
+          <div class="kpi-detail">Efectivo: <span id="cashPct">0%</span> | Tarjeta: <span id="cardPct">0%</span></div>
+        </div>
+      </section>
+
+      <!-- Charts -->
+      <section class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Ventas por D&iacute;a</div>
+              <div class="chart-subtitle">Ingresos diarios en MXN</div>
+            </div>
+          </div>
+          <div class="chart-canvas-wrapper">
+            <canvas id="dailyChart" height="260"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">M&eacute;todo de Pago</div>
+              <div class="chart-subtitle">Distribuci&oacute;n de ingresos</div>
+            </div>
+          </div>
+          <div class="chart-canvas-wrapper" style="display:flex;align-items:center;justify-content:center;padding:20px 0;">
+            <canvas id="paymentChart" height="220"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Section -->
+      <section class="bottom-grid">
+        <!-- Top Products -->
+        <div class="products-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Top Productos</div>
+              <div class="chart-subtitle">M&aacute;s vendidos por ingreso</div>
+            </div>
+          </div>
+          <div id="productsTable"></div>
+        </div>
+
+        <!-- Sales by Hour -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Ventas por Hora</div>
+              <div class="chart-subtitle">Hoy</div>
+            </div>
+          </div>
+          <div class="chart-canvas-wrapper">
+            <canvas id="hourlyChart" height="280"></canvas>
+          </div>
+        </div>
+
+        <!-- Recent Sales Feed -->
+        <div class="feed-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Ventas Recientes</div>
+              <div class="chart-subtitle">En tiempo real</div>
+            </div>
+          </div>
+          <div id="salesFeed"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    // ── Supabase Config ──
+    const SUPABASE_URL = 'https://ypbydknorguvsumkmxei.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlwYnlka25vcmd1dnN1bWtteGVpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5MTg0NjUsImV4cCI6MjA4NTQ5NDQ2NX0.mFDy_yctt8qkYveKh2l47WESaDSSzdH7JRiFOAhha48';
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // ── State ──
+    let allSales = [];
+    let dailyChartInstance = null;
+    let paymentChartInstance = null;
+    let hourlyChartInstance = null;
+
+    // ── Helpers ──
+    function formatMXN(n) {
+      return '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    }
+
+    function formatTime(dateStr) {
+      const d = new Date(dateStr);
+      return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatDate(dateStr) {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+    }
+
+    function getToday() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function parseItemsJson(jsonStr) {
+      try {
+        return JSON.parse(jsonStr || '[]');
+      } catch { return []; }
+    }
+
+    // ── Data Loading ──
+    async function loadAllSales() {
+      let all = [];
+      let from = 0;
+      const batchSize = 1000;
+      let keepGoing = true;
+
+      while (keepGoing) {
+        const { data, error } = await sb
+          .from('sales')
+          .select('*')
+          .order('sale_date', { ascending: false })
+          .range(from, from + batchSize - 1);
+
+        if (error) { console.error('Error loading sales:', error); break; }
+        if (data.length === 0) break;
+        all = all.concat(data);
+        if (data.length < batchSize) keepGoing = false;
+        from += batchSize;
+      }
+
+      allSales = all;
+      return all;
+    }
+
+    // ── KPI Updates ──
+    function updateKPIs() {
+      const today = getToday();
+      const todaySales = allSales.filter(s => s.sale_date && s.sale_date.startsWith(today));
+
+      const todayRev = todaySales.reduce((s, v) => s + Number(v.total || 0), 0);
+      const totalRev = allSales.reduce((s, v) => s + Number(v.total || 0), 0);
+      const avgTicket = allSales.length > 0 ? totalRev / allSales.length : 0;
+
+      const cashSales = allSales.filter(s => s.payment_method === 'cash');
+      const cardSales = allSales.filter(s => s.payment_method === 'card');
+      const cashPct = allSales.length > 0 ? Math.round(cashSales.length / allSales.length * 100) : 0;
+      const cardPct = allSales.length > 0 ? Math.round(cardSales.length / allSales.length * 100) : 0;
+
+      document.getElementById('todayRevenue').textContent = formatMXN(todayRev);
+      document.getElementById('todaySalesCount').textContent = todaySales.length;
+      document.getElementById('totalRevenue').textContent = formatMXN(totalRev);
+      document.getElementById('avgTicket').textContent = formatMXN(avgTicket);
+      document.getElementById('totalSalesCount').textContent = allSales.length;
+      document.getElementById('cashPct').textContent = cashPct + '%';
+      document.getElementById('cardPct').textContent = cardPct + '%';
+
+      // Avg detail
+      const todayAvg = todaySales.length > 0 ? todayRev / todaySales.length : 0;
+      document.getElementById('avgDetail').textContent = `Hoy: ${formatMXN(todayAvg)} promedio`;
+
+      // Since date
+      if (allSales.length > 0) {
+        const oldest = allSales[allSales.length - 1];
+        document.getElementById('sinceDate').textContent = formatDate(oldest.sale_date);
+      }
+
+      document.getElementById('lastUpdate').textContent =
+        'Actualizado: ' + new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    // ── Charts ──
+    const chartDefaults = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+      },
+    };
+
+    function buildDailyChart() {
+      const dailyMap = {};
+      allSales.forEach(s => {
+        if (!s.sale_date) return;
+        const day = s.sale_date.slice(0, 10);
+        dailyMap[day] = (dailyMap[day] || 0) + Number(s.total || 0);
+      });
+
+      const sortedDays = Object.keys(dailyMap).sort();
+      const labels = sortedDays.map(d => {
+        const dt = new Date(d + 'T12:00:00');
+        return dt.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+      });
+      const values = sortedDays.map(d => Math.round(dailyMap[d]));
+
+      const ctx = document.getElementById('dailyChart').getContext('2d');
+
+      if (dailyChartInstance) dailyChartInstance.destroy();
+
+      const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+      gradient.addColorStop(0, 'rgba(220, 38, 38, 0.3)');
+      gradient.addColorStop(1, 'rgba(220, 38, 38, 0.0)');
+
+      dailyChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: sortedDays.map(d => d === getToday() ? 'rgba(220, 38, 38, 0.85)' : 'rgba(220, 38, 38, 0.35)'),
+            borderColor: sortedDays.map(d => d === getToday() ? '#DC2626' : 'rgba(220, 38, 38, 0.5)'),
+            borderWidth: 1,
+            borderRadius: 6,
+            borderSkipped: false,
+          }]
+        },
+        options: {
+          ...chartDefaults,
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#78716C', font: { size: 11, family: 'DM Sans' } },
+              border: { display: false }
+            },
+            y: {
+              grid: { color: 'rgba(68, 64, 60, 0.3)', drawBorder: false },
+              ticks: {
+                color: '#78716C',
+                font: { size: 11, family: 'DM Sans' },
+                callback: v => '$' + (v / 1000).toFixed(0) + 'k'
+              },
+              border: { display: false }
+            }
+          },
+          plugins: {
+            ...chartDefaults.plugins,
+            tooltip: {
+              backgroundColor: '#1C1917',
+              borderColor: '#44403C',
+              borderWidth: 1,
+              titleColor: '#FAFAF9',
+              bodyColor: '#A8A29E',
+              titleFont: { family: 'DM Sans', weight: '600' },
+              bodyFont: { family: 'DM Sans' },
+              padding: 12,
+              cornerRadius: 8,
+              callbacks: {
+                label: ctx => formatMXN(ctx.parsed.y)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function buildPaymentChart() {
+      const cashTotal = allSales.filter(s => s.payment_method === 'cash').reduce((s, v) => s + Number(v.total || 0), 0);
+      const cardTotal = allSales.filter(s => s.payment_method === 'card').reduce((s, v) => s + Number(v.total || 0), 0);
+
+      const ctx = document.getElementById('paymentChart').getContext('2d');
+
+      if (paymentChartInstance) paymentChartInstance.destroy();
+
+      paymentChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Efectivo', 'Tarjeta'],
+          datasets: [{
+            data: [Math.round(cashTotal), Math.round(cardTotal)],
+            backgroundColor: ['#22C55E', '#3B82F6'],
+            borderColor: '#1C1917',
+            borderWidth: 3,
+            hoverOffset: 6,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          cutout: '65%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                color: '#A8A29E',
+                font: { family: 'DM Sans', size: 12 },
+                padding: 20,
+                usePointStyle: true,
+                pointStyleWidth: 10,
+              }
+            },
+            tooltip: {
+              backgroundColor: '#1C1917',
+              borderColor: '#44403C',
+              borderWidth: 1,
+              titleColor: '#FAFAF9',
+              bodyColor: '#A8A29E',
+              titleFont: { family: 'DM Sans', weight: '600' },
+              bodyFont: { family: 'DM Sans' },
+              padding: 12,
+              cornerRadius: 8,
+              callbacks: {
+                label: ctx => {
+                  const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                  const pct = Math.round(ctx.parsed / total * 100);
+                  return `${ctx.label}: ${formatMXN(ctx.parsed)} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function buildHourlyChart() {
+      const today = getToday();
+      const todaySales = allSales.filter(s => s.sale_date && s.sale_date.startsWith(today));
+
+      const hourMap = {};
+      for (let h = 6; h <= 22; h++) hourMap[h] = 0;
+
+      todaySales.forEach(s => {
+        const hour = new Date(s.sale_date).getHours();
+        hourMap[hour] = (hourMap[hour] || 0) + Number(s.total || 0);
+      });
+
+      const hours = Object.keys(hourMap).map(Number).sort((a, b) => a - b);
+      const labels = hours.map(h => `${h}:00`);
+      const values = hours.map(h => Math.round(hourMap[h]));
+
+      const ctx = document.getElementById('hourlyChart').getContext('2d');
+
+      if (hourlyChartInstance) hourlyChartInstance.destroy();
+
+      const gradient = ctx.createLinearGradient(0, 0, 0, 280);
+      gradient.addColorStop(0, 'rgba(245, 158, 11, 0.25)');
+      gradient.addColorStop(1, 'rgba(245, 158, 11, 0.0)');
+
+      hourlyChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            borderColor: '#F59E0B',
+            backgroundColor: gradient,
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.4,
+            pointBackgroundColor: '#F59E0B',
+            pointBorderColor: '#1C1917',
+            pointBorderWidth: 2,
+            pointRadius: 3,
+            pointHoverRadius: 6,
+          }]
+        },
+        options: {
+          ...chartDefaults,
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#78716C', font: { size: 10, family: 'DM Sans' }, maxRotation: 45 },
+              border: { display: false }
+            },
+            y: {
+              grid: { color: 'rgba(68, 64, 60, 0.3)', drawBorder: false },
+              ticks: {
+                color: '#78716C',
+                font: { size: 10, family: 'DM Sans' },
+                callback: v => '$' + v
+              },
+              border: { display: false }
+            }
+          },
+          plugins: {
+            ...chartDefaults.plugins,
+            tooltip: {
+              backgroundColor: '#1C1917',
+              borderColor: '#44403C',
+              borderWidth: 1,
+              titleColor: '#FAFAF9',
+              bodyColor: '#A8A29E',
+              padding: 12,
+              cornerRadius: 8,
+              callbacks: {
+                label: ctx => formatMXN(ctx.parsed.y)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // ── Top Products ──
+    function buildProductsTable() {
+      const productMap = {};
+
+      allSales.forEach(sale => {
+        const items = parseItemsJson(sale.items_json);
+        items.forEach(item => {
+          const name = item.productName || 'Desconocido';
+          if (!productMap[name]) {
+            productMap[name] = { revenue: 0, qty: 0, count: 0 };
+          }
+          productMap[name].revenue += Number(item.total || 0);
+          productMap[name].qty += Number(item.quantity || 0);
+          productMap[name].count += 1;
+        });
+      });
+
+      const sorted = Object.entries(productMap)
+        .sort(([, a], [, b]) => b.revenue - a.revenue)
+        .slice(0, 8);
+
+      const container = document.getElementById('productsTable');
+      container.innerHTML = sorted.map(([name, data], i) => `
+        <div class="product-row">
+          <div class="product-rank">${i + 1}</div>
+          <div class="product-info">
+            <div class="product-name">${name}</div>
+            <div class="product-category">${data.count} ventas</div>
+          </div>
+          <div class="product-sales">
+            <div class="product-amount">${formatMXN(data.revenue)}</div>
+            <div class="product-qty">${data.qty.toFixed(1)} kg</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ── Recent Sales Feed ──
+    function buildSalesFeed(highlightFirst = false) {
+      const recent = allSales.slice(0, 12);
+      const container = document.getElementById('salesFeed');
+
+      container.innerHTML = recent.map((sale, i) => {
+        const items = parseItemsJson(sale.items_json);
+        const itemNames = items.map(it => it.productName).join(', ');
+        const isCash = sale.payment_method === 'cash';
+
+        return `
+          <div class="feed-item ${i === 0 && highlightFirst ? 'new' : ''}">
+            <div class="feed-icon ${isCash ? 'cash' : 'card'}">
+              ${isCash ? '&#128181;' : '&#128179;'}
+            </div>
+            <div class="feed-content">
+              <div class="feed-ticket">${sale.ticket_number || '#???'}</div>
+              <div class="feed-items-list">${itemNames || 'Sin detalle'}</div>
+            </div>
+            <div class="feed-right">
+              <div class="feed-total">${formatMXN(sale.total)}</div>
+              <div class="feed-time">${formatTime(sale.sale_date)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ── Toast Notification ──
+    function showToast(sale) {
+      const container = document.getElementById('toastContainer');
+      const items = parseItemsJson(sale.items_json);
+      const itemNames = items.map(it => it.productName).join(', ');
+
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.innerHTML = `
+        <div class="toast-icon">${sale.payment_method === 'cash' ? '&#128181;' : '&#128179;'}</div>
+        <div class="toast-text">
+          <div class="toast-title">Nueva venta: ${formatMXN(sale.total)}</div>
+          <div class="toast-detail">${itemNames || sale.ticket_number}</div>
+        </div>
+      `;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        if (toast.parentNode) toast.remove();
+      }, 4000);
+    }
+
+    // ── Flash KPI Card ──
+    function flashKPI() {
+      const card = document.getElementById('kpiRevenue');
+      card.classList.remove('flash');
+      void card.offsetWidth; // reflow
+      card.classList.add('flash');
+    }
+
+    // ── Realtime Subscription ──
+    let realtimeConnected = false;
+
+    function subscribeToRealtime() {
+      try {
+        sb
+          .channel('sales-realtime')
+          .on('postgres_changes', {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'sales'
+          }, (payload) => {
+            console.log('New sale:', payload.new);
+
+            // Add to state
+            allSales.unshift(payload.new);
+
+            // Update everything
+            refreshUI(true);
+
+            // Visual feedback
+            flashKPI();
+            showToast(payload.new);
+          })
+          .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+              realtimeConnected = true;
+              console.log('Realtime connected');
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              realtimeConnected = false;
+              console.warn('Realtime unavailable, using polling fallback (10s)');
+            }
+          });
+      } catch (e) {
+        console.warn('Realtime init failed, using polling only');
+      }
+    }
+
+    // ── Refresh UI ──
+    function refreshUI(highlightNew = false) {
+      updateKPIs();
+      buildDailyChart();
+      buildPaymentChart();
+      buildHourlyChart();
+      buildProductsTable();
+      buildSalesFeed(highlightNew);
+    }
+
+    // ── Smart Polling ──
+    let lastKnownCount = 0;
+
+    async function pollForNewSales() {
+      const prevCount = allSales.length;
+      await loadAllSales();
+
+      if (allSales.length > prevCount && prevCount > 0) {
+        // New sales detected via polling
+        const newCount = allSales.length - prevCount;
+        refreshUI(true);
+        // Show toast for most recent new sale
+        if (!realtimeConnected) {
+          flashKPI();
+          showToast(allSales[0]);
+        }
+      } else {
+        refreshUI(false);
+      }
+    }
+
+    // ── Initialize ──
+    async function init() {
+      try {
+        await loadAllSales();
+        refreshUI(false);
+        subscribeToRealtime();
+
+        // Poll every 10s for near-real-time updates
+        setInterval(pollForNewSales, 10000);
+
+      } catch (err) {
+        console.error('Init error:', err);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
